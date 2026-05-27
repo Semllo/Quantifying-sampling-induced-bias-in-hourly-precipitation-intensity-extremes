@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+avamet_all.parquet
+results/
+figures/
+*.log

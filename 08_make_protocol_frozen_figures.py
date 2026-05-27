@@ -8,6 +8,21 @@ import numpy as np
 import pandas as pd
 
 
+def set_publication_style() -> None:
+    plt.rcParams.update(
+        {
+            "font.size": 11,
+            "axes.titlesize": 12,
+            "axes.labelsize": 11,
+            "xtick.labelsize": 10,
+            "ytick.labelsize": 10,
+            "legend.fontsize": 10,
+            "figure.titlesize": 12,
+            "lines.linewidth": 2.2,
+        }
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Create final non-redundant figure set from protocol_frozen outputs."
@@ -42,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def save_fig(fig: plt.Figure, out_base: Path) -> None:
     out_base.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_base.with_suffix(".png"), dpi=300, bbox_inches="tight")
+    fig.savefig(out_base.with_suffix(".png"), dpi=450, bbox_inches="tight")
     fig.savefig(out_base.with_suffix(".svg"), bbox_inches="tight")
     plt.close(fig)
 
@@ -87,7 +102,7 @@ def make_figure1_bias_tail(qsp: pd.DataFrame, out_dir: Path) -> None:
     colors = {"M0_naive": "#d62728", "M1_overlap": "#1f77b4"}
     labels = {"M0_naive": "M0 Naive", "M1_overlap": "M1 Overlap-aware"}
 
-    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.8), sharex=True, sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 6.2), sharex=True, sharey=True)
     for ax, q in zip(axes, quantiles):
         for method in methods:
             band = _phase_band(qsp=qsp, method=method, quantile=q, domain="wet_ge_1.0mm")
@@ -101,15 +116,14 @@ def make_figure1_bias_tail(qsp: pd.DataFrame, out_dir: Path) -> None:
             ax.fill_between(x, y0, y1, color=colors[method], alpha=0.18)
 
         ax.axhline(0, color="0.4", linestyle=":", linewidth=0.8)
-        ax.set_title(f"P_int_max bias at q={q:g} (wet>=1 mm/h)")
+        ax.set_title(f"q={q:g}")
         ax.set_xlabel("Target cadence Delta (minutes)")
         ax.grid(alpha=0.25)
         ax.set_xticks([15, 30, 60])
-    axes[0].set_ylabel("Relative bias (%)")
+    axes[0].set_ylabel("Relative difference (%)")
     handles, lab = axes[0].get_legend_handles_labels()
-    fig.legend(handles, lab, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle("Figure 1. Tail bias vs cadence and method (bands = p10-p90 across phase offsets)", y=1.02)
-    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.legend(handles, lab, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 0.01))
+    fig.tight_layout(rect=[0, 0.08, 1, 1])
     save_fig(fig, out_dir / "figure1_tail_bias_vs_delta_method")
 
 
@@ -131,7 +145,7 @@ def make_figure2_topk_overlap(tsp: pd.DataFrame, out_dir: Path) -> None:
     )
 
     methods = ["M0_naive", "M1_overlap"]
-    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(14.5, 6.1), sharey=True)
     width = 0.35
     for ax, method in zip(axes, methods):
         sm = phase_med[phase_med["method"] == method]
@@ -163,9 +177,18 @@ def make_figure2_topk_overlap(tsp: pd.DataFrame, out_dir: Path) -> None:
         ax.set_title("M0 Naive" if method == "M0_naive" else "M1 Overlap-aware")
         ax.grid(alpha=0.25, axis="y")
     axes[0].set_ylabel("Top-k overlap loss (missed rate)")
-    fig.text(0.5, -0.01, "Colors: blue = k=1, orange = k=5", ha="center", fontsize=9)
-    fig.suptitle("Figure 2. Extreme ranking distortion (wet>=1 mm/h, P_int_max)", y=1.03)
-    fig.tight_layout()
+    from matplotlib.patches import Patch
+    fig.legend(
+        handles=[
+            Patch(facecolor="#9ecae1", edgecolor="black", alpha=0.85, label="k=1"),
+            Patch(facecolor="#fdae6b", edgecolor="black", alpha=0.85, label="k=5"),
+        ],
+        loc="lower center",
+        ncol=2,
+        frameon=False,
+        bbox_to_anchor=(0.5, 0.01),
+    )
+    fig.tight_layout(rect=[0, 0.08, 1, 1])
     save_fig(fig, out_dir / "figure2_topk_overlap_loss")
 
 
@@ -181,7 +204,7 @@ def make_figure3_exceedance(esum: pd.DataFrame, out_dir: Path) -> None:
     if sub.empty:
         return
 
-    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.8), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 6.2), sharey=True)
     methods = ["M0_naive", "M1_overlap"]
     colors = {"M0_naive": "#d62728", "M1_overlap": "#1f77b4"}
     labels = {"M0_naive": "M0 Naive", "M1_overlap": "M1 Overlap-aware"}
@@ -199,16 +222,15 @@ def make_figure3_exceedance(esum: pd.DataFrame, out_dir: Path) -> None:
         ax.set_xlabel("Target cadence Delta (minutes)")
         ax.set_title(f"Threshold >= {int(thr)} mm/h")
         ax.grid(alpha=0.25, axis="y")
-    axes[0].set_ylabel("DeltaCount (%)")
+    axes[0].set_ylabel("Exceedance-count change (%)")
     handles, labs = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labs, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle("Figure 3. Operational consequence: exceedance distortion (wet>=1 mm/h)", y=1.03)
-    fig.tight_layout(rect=[0, 0.03, 1, 1])
-    save_fig(fig, out_dir / "figure3_exceedance_distortion")
+    fig.legend(handles, labs, loc="lower center", ncol=2, frameon=False, bbox_to_anchor=(0.5, 0.01))
+    fig.tight_layout(rect=[0, 0.08, 1, 1])
+    save_fig(fig, out_dir / "figure3_exceedance_count_change")
 
 
 def make_figure4_controls(qsum: pd.DataFrame, qsp: pd.DataFrame, out_dir: Path) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(14.2, 4.8), sharex=False)
+    fig, axes = plt.subplots(1, 2, figsize=(14.8, 6.1), sharex=False)
 
     # 4A: P_sum vs P_int_max
     a = qsum[
@@ -236,9 +258,9 @@ def make_figure4_controls(qsum: pd.DataFrame, qsp: pd.DataFrame, out_dir: Path) 
     ax.grid(alpha=0.25)
     ax.set_xticks([15, 30, 60])
     ax.set_xlabel("Target cadence Delta (minutes)")
-    ax.set_ylabel("Median relative bias (%)")
-    ax.set_title("4A. Mass vs peak (p99, wet>=1 mm/h)")
-    ax.legend(frameon=False, fontsize=8, ncol=2)
+    ax.set_ylabel("Median relative difference (%)")
+    ax.set_title("Accumulation vs interval-rate maximum")
+    ax.legend(frameon=False, ncol=2)
 
     # 4B: Wind as control (M1)
     b = qsum[
@@ -261,11 +283,10 @@ def make_figure4_controls(qsum: pd.DataFrame, qsp: pd.DataFrame, out_dir: Path) 
     ax.grid(alpha=0.25)
     ax.set_xticks([15, 30, 60])
     ax.set_xlabel("Target cadence Delta (minutes)")
-    ax.set_ylabel("Median relative bias (%)")
-    ax.set_title("4B. Wind control (G_max)")
-    ax.legend(frameon=False, fontsize=8)
+    ax.set_ylabel("Median relative difference (%)")
+    ax.set_title("Wind-gust negative control")
+    ax.legend(frameon=False)
 
-    fig.suptitle("Figure 4. Controls and mechanism", y=1.03)
     fig.tight_layout()
     save_fig(fig, out_dir / "figure4_controls_mass_vs_peak_and_wind")
 
@@ -307,6 +328,7 @@ def make_appendix_seasonal(qsum: pd.DataFrame, out_dir: Path) -> None:
 
 
 def main() -> None:
+    set_publication_style()
     args = build_parser().parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -326,4 +348,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
